@@ -2,54 +2,55 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>SmartFinds – Admin</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#090b10;color:#fff;font-family:Arial,sans-serif;padding:25px}
-.container{max-width:850px;margin:40px auto}
-h1 span{color:#8b7cff}
-.card{background:#151821;border:1px solid #292d3a;padding:25px;border-radius:16px;margin-top:20px}
-input,textarea,select{width:100%;padding:14px;margin:8px 0 16px;background:#0d1018;border:1px solid #343847;border-radius:9px;color:white}
-textarea{min-height:90px}
-button{padding:12px 18px;background:#8175f5;color:white;border:0;border-radius:9px;cursor:pointer;font-weight:bold}
-button:hover{background:#6d60dc}
-.product{padding:15px;background:#202431;border-radius:10px;margin:12px 0}
-.product button{margin:8px 5px 0 0}
-.delete{background:#c43d58}
+body{margin:0;background:#0b0b0d;color:#fff;font-family:Arial,sans-serif;padding:24px}
+.container{max-width:850px;margin:auto}
+h1{font-size:30px}
+p{color:#aaa}
+.card{background:#17171b;border:1px solid #29292f;border-radius:14px;padding:22px;margin:20px 0}
+input,textarea,select{width:100%;padding:13px;margin:8px 0 14px;background:#222228;border:1px solid #393941;border-radius:8px;color:white;font-size:15px}
+textarea{min-height:90px;resize:vertical}
+button{padding:12px 17px;border:0;border-radius:8px;background:#fff;color:#111;font-weight:bold;cursor:pointer;margin:5px 5px 5px 0}
+button.danger{background:#9e3030;color:white}
+button.secondary{background:#34343b;color:white}
+.product{padding:15px 0;border-bottom:1px solid #333}
+.product:last-child{border:0}
+.product strong{font-size:17px}
 .hidden{display:none}
-small{color:#aaa}
+.status{color:#aaa;margin:10px 0}
 </style>
 </head>
 <body>
 <div class="container">
-<h1>Smart<span>Finds</span> Admin</h1>
-<p>Deine persönliche Produktverwaltung</p>
+<h1>SmartFinds Admin</h1>
+<p>Verwalte deine Produkte und Empfehlungen.</p>
 
-<div class="card" id="login">
+<div class="card" id="loginBox">
 <h2>Admin Login</h2>
 <label>Passwort</label>
 <input id="password" type="password" placeholder="Admin-Passwort">
 <button onclick="login()">Anmelden</button>
-<p id="loginMessage"></p>
+<p class="status" id="loginStatus"></p>
 </div>
 
 <div id="dashboard" class="hidden">
 <div class="card">
-<h2>Produkt hinzufügen / bearbeiten</h2>
-<input id="productId" type="hidden">
-
-<label>Titel</label>
-<input id="title" placeholder="Produktname">
+<h2 id="formTitle">Neues Produkt hinzufügen</h2>
+<form id="productForm">
+<label>Produkttitel</label>
+<input id="title" required placeholder="z. B. Wireless Kopfhörer">
 
 <label>Beschreibung</label>
-<textarea id="description" placeholder="Produktbeschreibung"></textarea>
+<textarea id="description" required placeholder="Kurze Produktbeschreibung"></textarea>
 
-<label>Produktbild URL</label>
-<input id="image" placeholder="https://...">
+<label>Bild-URL</label>
+<input id="image" type="url" placeholder="https://...">
 
 <label>Produktlink</label>
-<input id="link" placeholder="https://...">
+<input id="link" type="url" required placeholder="https://...">
 
 <label>Kategorie</label>
 <select id="category">
@@ -59,106 +60,180 @@ small{color:#aaa}
 <option>Sonstiges</option>
 </select>
 
-<button onclick="saveProduct()">Produkt speichern</button>
-<button onclick="resetForm()">Zurücksetzen</button>
-<p id="message"></p>
+<button type="submit">Produkt speichern</button>
+<button type="button" class="secondary hidden" id="cancelEdit" onclick="resetForm()">Abbrechen</button>
+</form>
+<p class="status" id="formStatus"></p>
 </div>
 
 <div class="card">
 <h2>Deine Produkte</h2>
-<div id="productList">Lade Produkte...</div>
+<div id="products">Lade Produkte ...</div>
 </div>
+
+<button class="secondary" onclick="logout()">Abmelden</button>
 </div>
 </div>
 
 <script>
 let token = "";
-let products = [];
+let editingId = null;
 
-async function login(){
-  const password = document.getElementById("password").value;
-  const response = await fetch("/api/login",{
-    method:"POST",
-    headers:{"Content-Type":"application/json"},
-    body:JSON.stringify({password})
+async function api(url, options = {}) {
+  const response = await fetch(url, {
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      "Authorization": "Bearer " + token,
+      ...(options.headers || {})
+    }
   });
+
   const data = await response.json();
-  if(!response.ok){
-    document.getElementById("loginMessage").textContent=data.error || "Login fehlgeschlagen";
-    return;
+  if (!response.ok) throw new Error(data.error || "Fehler");
+  return data;
+}
+
+async function login() {
+  const status = document.getElementById("loginStatus");
+  status.textContent = "Prüfe Passwort ...";
+
+  try {
+    const response = await fetch("/api/login", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({
+        password: document.getElementById("password").value
+      })
+    });
+
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "Login fehlgeschlagen");
+
+    token = data.token;
+    document.getElementById("loginBox").classList.add("hidden");
+    document.getElementById("dashboard").classList.remove("hidden");
+    loadProducts();
+  } catch (error) {
+    status.textContent = error.message;
   }
-  token=data.token;
-  document.getElementById("login").classList.add("hidden");
-  document.getElementById("dashboard").classList.remove("hidden");
-  loadProducts();
 }
 
-async function loadProducts(){
-  const response=await fetch("/api/products");
-  products=await response.json();
-  document.getElementById("productList").innerHTML=products.map(p=>`
-    <div class="product">
-      <strong>${escapeHTML(p.title)}</strong><br>
-      <small>${escapeHTML(p.category || "")}</small><br>
-      <button onclick="editProduct('${escapeHTML(p.id)}')">Bearbeiten</button>
-      <button class="delete" onclick="deleteProduct('${escapeHTML(p.id)}')">Löschen</button>
-    </div>
-  `).join("") || "Noch keine Produkte vorhanden.";
+async function loadProducts() {
+  const container = document.getElementById("products");
+  try {
+    const products = await api("/api/products");
+    container.innerHTML = "";
+
+    if (!products.length) {
+      container.textContent = "Noch keine Produkte vorhanden.";
+      return;
+    }
+
+    products.forEach(product => {
+      const item = document.createElement("div");
+      item.className = "product";
+
+      const title = document.createElement("strong");
+      title.textContent = product.title;
+
+      const description = document.createElement("p");
+      description.textContent = product.description;
+
+      const category = document.createElement("p");
+      category.textContent = "Kategorie: " + product.category;
+
+      const edit = document.createElement("button");
+      edit.textContent = "Bearbeiten";
+      edit.className = "secondary";
+      edit.onclick = () => editProduct(product);
+
+      const remove = document.createElement("button");
+      remove.textContent = "Löschen";
+      remove.className = "danger";
+      remove.onclick = () => deleteProduct(product.id);
+
+      item.append(title, description, category, edit, remove);
+      container.appendChild(item);
+    });
+  } catch (error) {
+    container.textContent = error.message;
+  }
 }
 
-function escapeHTML(value){
-  return String(value ?? "").replace(/[&<>"']/g,c=>({
-    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
-  })[c]);
-}
+document.getElementById("productForm").addEventListener("submit", async event => {
+  event.preventDefault();
 
-async function saveProduct(){
-  const id=document.getElementById("productId").value;
-  const product={
-    title:document.getElementById("title").value,
-    description:document.getElementById("description").value,
-    image:document.getElementById("image").value,
-    link:document.getElementById("link").value,
-    category:document.getElementById("category").value
+  const product = {
+    title: document.getElementById("title").value,
+    description: document.getElementById("description").value,
+    image: document.getElementById("image").value,
+    link: document.getElementById("link").value,
+    category: document.getElementById("category").value
   };
-  const response=await fetch(id?"/api/products/"+encodeURIComponent(id):"/api/products",{
-    method:id?"PUT":"POST",
-    headers:{
-      "Content-Type":"application/json",
-      "Authorization":"Bearer "+token
-    },
-    body:JSON.stringify(product)
-  });
-  const data=await response.json();
-  document.getElementById("message").textContent=response.ok?"Gespeichert!":(data.error||"Fehler");
-  if(response.ok){resetForm();loadProducts();}
+
+  const status = document.getElementById("formStatus");
+
+  try {
+    if (editingId) {
+      await api("/api/products/" + encodeURIComponent(editingId), {
+        method: "PUT",
+        body: JSON.stringify(product)
+      });
+      status.textContent = "Produkt aktualisiert.";
+    } else {
+      await api("/api/products", {
+        method: "POST",
+        body: JSON.stringify(product)
+      });
+      status.textContent = "Produkt hinzugefügt.";
+    }
+
+    resetForm();
+    loadProducts();
+  } catch (error) {
+    status.textContent = error.message;
+  }
+});
+
+function editProduct(product) {
+  editingId = product.id;
+  document.getElementById("title").value = product.title;
+  document.getElementById("description").value = product.description;
+  document.getElementById("image").value = product.image || "";
+  document.getElementById("link").value = product.link;
+  document.getElementById("category").value = product.category || "Sonstiges";
+  document.getElementById("formTitle").textContent = "Produkt bearbeiten";
+  document.getElementById("cancelEdit").classList.remove("hidden");
+  window.scrollTo({top: 0, behavior: "smooth"});
 }
 
-function editProduct(id){
-  const p=products.find(item=>item.id===id);
-  if(!p)return;
-  document.getElementById("productId").value=p.id;
-  document.getElementById("title").value=p.title;
-  document.getElementById("description").value=p.description;
-  document.getElementById("image").value=p.image||"";
-  document.getElementById("link").value=p.link;
-  document.getElementById("category").value=p.category||"Sonstiges";
-  window.scrollTo(0,0);
+function resetForm() {
+  editingId = null;
+  document.getElementById("productForm").reset();
+  document.getElementById("formTitle").textContent = "Neues Produkt hinzufügen";
+  document.getElementById("cancelEdit").classList.add("hidden");
 }
 
-async function deleteProduct(id){
-  if(!confirm("Produkt wirklich löschen?"))return;
-  const response=await fetch("/api/products/"+encodeURIComponent(id),{
-    method:"DELETE",
-    headers:{"Authorization":"Bearer "+token}
-  });
-  if(response.ok)loadProducts();
+async function deleteProduct(id) {
+  if (!confirm("Möchtest du dieses Produkt wirklich löschen?")) return;
+
+  try {
+    await api("/api/products/" + encodeURIComponent(id), {
+      method: "DELETE"
+    });
+    loadProducts();
+  } catch (error) {
+    alert(error.message);
+  }
 }
 
-function resetForm(){
-  document.getElementById("productId").value="";
-  ["title","description","image","link"].forEach(id=>document.getElementById(id).value="");
-  document.getElementById("message").textContent="";
+function logout() {
+  token = "";
+  document.getElementById("dashboard").classList.add("hidden");
+  document.getElementById("loginBox").classList.remove("hidden");
+  document.getElementById("password").value = "";
+  resetForm();
 }
 </script>
 </body>
