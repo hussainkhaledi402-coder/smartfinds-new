@@ -1,32 +1,45 @@
+
 const http = require("http");
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
+const { Pool } = require("pg");
 
 const PORT = process.env.PORT || 3000;
-const PUBLIC_DIR = path.join(__dirname, "public");
-const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, "data");
-const PRODUCTS_FILE = path.join(DATA_DIR, "products.json");
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD;
+const DATABASE_URL = process.env.DATABASE_URL;
 
-fs.mkdirSync(DATA_DIR, { recursive: true });
-
-if (!fs.existsSync(PRODUCTS_FILE)) {
-  fs.writeFileSync(PRODUCTS_FILE, "[]");
+if (!ADMIN_PASSWORD || !DATABASE_URL) {
+  console.error("ADMIN_PASSWORD oder DATABASE_URL fehlt!");
+  process.exit(1);
 }
 
-const sessions = new Map();
+const pool = new Pool({
+  connectionString: DATABASE_URL,
+  ssl: { rejectUnauthorized: false }
+});
 
-function readProducts() {
-  return JSON.parse(fs.readFileSync(PRODUCTS_FILE, "utf8"));
+const tokens = new Map();
+const publicDir = path.join(__dirname, "public");
+
+async function initDatabase() {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS products (
+      id TEXT PRIMARY KEY,
+      title TEXT NOT NULL,
+      description TEXT DEFAULT '',
+      image TEXT DEFAULT '',
+      link TEXT DEFAULT '',
+      category TEXT DEFAULT '',
+      created_at TIMESTAMPTZ DEFAULT NOW()
+    )
+  `);
+  console.log("Neon-Datenbank verbunden!");
 }
 
-function saveProducts(products) {
-  fs.writeFileSync(PRODUCTS_FILE, JSON.stringify(products, null, 2));
-}
-
-function send(res, status, data, type = "application/json") {
-  res.writeHead(status, { "Content-Type": type });
-  res.end(type === "application/json" ? JSON.stringify(data) : data);
+function send(res, status, data) {
+  res.writeHead(status, { "Content-Type": "application/json; charset=utf-8" });
+  res.end(JSON.stringify(data));
 }
 
 function readBody(req) {
@@ -34,8 +47,8 @@ function readBody(req) {
     let body = "";
     req.on("data", chunk => {
       body += chunk;
-      if (body.length > 100000) {
-        reject(new Error("Daten zu groß"));
+      if (body.length > 1000000) {
+        reject(new Error("Request too large"));
         req.destroy();
       }
     });
@@ -50,162 +63,172 @@ function readBody(req) {
   });
 }
 
-function isAuthorized(req) {
+function authorized(req) {
   const header = req.headers.authorization || "";
-  const token = header.startsWith("Bearer ") ? header.slice(7) : "";
-  const expires = sessions.get(token);
-
-  if (!expires || expires < Date.now()) {
-    sessions.delete(token);
-    return false;
-  }
-
+  const token = header.replace(/^Bearer\s+/i, "");
+  const expiry = tokens.get(token);
+  if (!expiry || expiry < Date.now()) return false;
   return true;
 }
 
-function validProduct(product) {
-  if (
-    !product.title?.trim() ||
-    !product.description?.trim() ||
-    !product.link?.trim()
-  ) return false;
-
-  try {
-    const link = new URL(product.link);
-    if (!["http:", "https:"].includes(link.protocol)) return false;
-
-    if (product.image) {
-      const image = new URL(product.image);
-      if (!["http:", "https:"].includes(image.protocol)) return false;
-    }
-
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-const server = http.createServer(async (req, res) => {
+async function handle(req, res) {
   const url = new URL(req.url, "http://localhost");
-  const route = url.pathname;
+  const pathname = url.pathname;
 
   try {
-    if (route === "/api/products" && req.method === "GET") {
-      return send(res, 200, readProducts());
+    if (req.method === "GET" && pathname === "/api/products") {
+      const result = await pool.query(
+        "SELECT id, title, description, image, link, category FROM products ORDER BY created_at DESC"
+      );
+      return send(res, 200, result.rows);
     }
 
-    if (route === "/api/login" && req.method === "POST") {
-      if (!process.env.ADMIN_PASSWORD) {
-        return send(res, 503, { error: "Admin-Passwort ist noch nicht eingerichtet." });
-      }
-
+    if (req.method === "POST" && pathname === "/api/login") {
       const body = await readBody(req);
 
-      if (body.password !== process.env.ADMIN_PASSWORD) {
-        return send(res, 401, { error: "Falsches Passwort." });
+      if (body.password !== ADMIN_PASSWORD) {
+        return send(res, 401, { error: "Falsches Passwort" });
       }
 
       const token = crypto.randomBytes(32).toString("hex");
-      sessions.set(token, Date.now() + 24 * 60 * 60 * 1000);
+      tokens.set(token, Date.now() + 24 * 60 * 60 * 1000);
 
       return send(res, 200, { token });
     }
 
-    if (route.startsWith("/api/products") && req.method !== "GET") {
-      if (!isAuthorized(req)) {
-        return send(res, 401, { error: "Nicht angemeldet." });
+    if (
+      pathname.startsWith("/api/products") &&
+      ["POST", "PUT", "DELETE"].includes(req.method)
+    ) {
+      if (!authorized(req)) {
+        return send(res, 401, { error: "Nicht autorisiert" });
       }
 
-      if (route === "/api/products" && req.method === "POST") {
+      if (req.method === "POST" && pathname === "/api/products") {
         const body = await readBody(req);
 
-        if (!validProduct(body)) {
-          return send(res, 400, { error: "Bitte Titel, Beschreibung und gültigen Link eingeben." });
+        if (!body.title || !body.title.trim()) {
+          return send(res, 400, { error: "Titel fehlt" });
         }
 
-        const products = readProducts();
         const product = {
           id: crypto.randomUUID(),
           title: body.title.trim(),
-          description: body.description.trim(),
+          description: body.description || "",
           image: body.image || "",
-          link: body.link.trim(),
-          category: body.category || "Sonstiges"
+          link: body.link || "",
+          category: body.category || ""
         };
 
-        products.push(product);
-        saveProducts(products);
-        return send(res, 201, { success: true, product });
+        await pool.query(
+          `INSERT INTO products (id, title, description, image, link, category)
+           VALUES ($1, $2, $3, $4, $5, $6)`,
+          [product.id, product.title, product.description, product.image, product.link, product.category]
+        );
+
+        return send(res, 201, product);
       }
 
-      const match = route.match(/^\/api\/products\/([^/]+)$/);
+      const match = pathname.match(/^\/api\/products\/([^/]+)$/);
 
-      if (match && req.method === "PUT") {
+      if (!match) {
+        return send(res, 404, { error: "Produkt nicht gefunden" });
+      }
+
+      const id = decodeURIComponent(match[1]);
+
+      if (req.method === "PUT") {
         const body = await readBody(req);
-        if (!validProduct(body)) {
-          return send(res, 400, { error: "Bitte alle Pflichtfelder korrekt ausfüllen." });
+
+        const result = await pool.query(
+          `UPDATE products
+           SET title = $1, description = $2, image = $3, link = $4, category = $5
+           WHERE id = $6
+           RETURNING id, title, description, image, link, category`,
+          [
+            body.title,
+            body.description || "",
+            body.image || "",
+            body.link || "",
+            body.category || "",
+            id
+          ]
+        );
+
+        if (!result.rowCount) {
+          return send(res, 404, { error: "Produkt nicht gefunden" });
         }
 
-        const products = readProducts();
-        const index = products.findIndex(p => p.id === match[1]);
-
-        if (index === -1) return send(res, 404, { error: "Produkt nicht gefunden." });
-
-        products[index] = {
-          ...products[index],
-          title: body.title.trim(),
-          description: body.description.trim(),
-          image: body.image || "",
-          link: body.link.trim(),
-          category: body.category || "Sonstiges"
-        };
-
-        saveProducts(products);
-        return send(res, 200, { success: true });
+        return send(res, 200, result.rows[0]);
       }
 
-      if (match && req.method === "DELETE") {
-        const products = readProducts();
-        const filtered = products.filter(p => p.id !== match[1]);
+      if (req.method === "DELETE") {
+        const result = await pool.query(
+          "DELETE FROM products WHERE id = $1",
+          [id]
+        );
 
-        if (filtered.length === products.length) {
-          return send(res, 404, { error: "Produkt nicht gefunden." });
+        if (!result.rowCount) {
+          return send(res, 404, { error: "Produkt nicht gefunden" });
         }
 
-        saveProducts(filtered);
         return send(res, 200, { success: true });
       }
-
-      return send(res, 404, { error: "API-Endpunkt nicht gefunden." });
     }
 
-    const requestedPath = route === "/" ? "/index.html" :
-      route === "/admin" ? "/admin.html" : route;
+    let filePath;
 
-    const filePath = path.resolve(PUBLIC_DIR, "." + decodeURIComponent(requestedPath));
-
-    if (!filePath.startsWith(PUBLIC_DIR + path.sep)) {
-      return send(res, 403, { error: "Zugriff verweigert." });
+    if (pathname === "/") {
+      filePath = path.join(publicDir, "index.html");
+    } else if (pathname === "/admin" || pathname === "/admin/") {
+      filePath = path.join(publicDir, "admin.html");
+    } else {
+      filePath = path.join(publicDir, pathname.replace(/^\/+/, ""));
     }
 
-    fs.readFile(filePath, (err, content) => {
-      if (err) return send(res, 404, "Datei nicht gefunden.", "text/plain");
+    if (!filePath.startsWith(publicDir + path.sep)) {
+      return send(res, 403, { error: "Verboten" });
+    }
+
+    fs.readFile(filePath, (error, content) => {
+      if (error) {
+        res.writeHead(404);
+        return res.end("Nicht gefunden");
+      }
 
       const ext = path.extname(filePath);
       const types = {
         ".html": "text/html; charset=utf-8",
         ".css": "text/css",
         ".js": "application/javascript",
-        ".json": "application/json"
+        ".png": "image/png",
+        ".jpg": "image/jpeg",
+        ".jpeg": "image/jpeg",
+        ".svg": "image/svg+xml"
       };
 
-      send(res, 200, content.toString(), types[ext] || "text/plain");
+      res.writeHead(200, {
+        "Content-Type": types[ext] || "application/octet-stream"
+      });
+      res.end(content);
     });
-  } catch {
-    if (!res.headersSent) send(res, 400, { error: "Anfrage konnte nicht verarbeitet werden." });
+  } catch (error) {
+    console.error(error);
+    if (!res.headersSent) {
+      send(res, 500, { error: "Serverfehler" });
+    }
   }
-});
+}
 
-server.listen(PORT, "0.0.0.0", () => {
-  console.log(`SmartFinds läuft auf Port ${PORT}`);
+async function start() {
+  await initDatabase();
+
+  http.createServer(handle).listen(PORT, "0.0.0.0", () => {
+    console.log(`SmartFinds läuft auf Port ${PORT}`);
+  });
+}
+
+start().catch(error => {
+  console.error("Start fehlgeschlagen:", error);
+  process.exit(1);
 });
