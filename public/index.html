@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SmartFinds – Entdecke deine Favoriten</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#090b10;color:#f5f5f5;font-family:Arial,sans-serif}
+header{padding:22px 7%;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #222}
+.logo{font-size:25px;font-weight:800;letter-spacing:-1px}
+.logo span{color:#8b7cff}
+nav a{color:#aaa;text-decoration:none;margin-left:22px;font-size:14px}
+nav a:hover{color:white}
+.hero{text-align:center;padding:85px 20px 55px}
+.hero h1{font-size:clamp(36px,7vw,65px);letter-spacing:-2px;margin-bottom:18px}
+.hero h1 span{color:#8b7cff}
+.hero p{color:#999;font-size:16px;line-height:1.6}
+.search{max-width:570px;margin:30px auto 0}
+.search input{width:100%;padding:17px 20px;border-radius:12px;border:1px solid #30313d;background:#151720;color:white;font-size:15px;outline:none}
+.search input:focus{border-color:#8b7cff}
+main{max-width:1250px;margin:auto;padding:20px}
+.section-title{display:flex;justify-content:space-between;align-items:center;margin:35px 0 22px}
+.section-title h2{font-size:23px}
+.categories{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:25px}
+.category{background:#171923;color:#bbb;border:1px solid #30313d;padding:10px 17px;border-radius:30px;cursor:pointer}
+.category.active,.category:hover{background:#8b7cff;color:white;border-color:#8b7cff}
+.products{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:20px}
+.card{background:#141720;border:1px solid #252936;border-radius:16px;overflow:hidden;transition:.2s}
+.card:hover{transform:translateY(-4px);border-color:#7770d9}
+.card img{width:100%;height:210px;object-fit:cover;background:#20232d}
+.card-content{padding:18px}
+.card h3{font-size:17px;margin-bottom:9px}
+.card p{color:#999;font-size:13px;line-height:1.5;min-height:40px}
+.card-bottom{display:flex;justify-content:space-between;align-items:center;margin-top:18px}
+.card a{background:#8175f5;color:white;text-decoration:none;padding:11px 15px;border-radius:9px;font-size:13px;font-weight:bold}
+.card a:hover{background:#6d60dc}
+.favorite{background:none;border:0;color:#aaa;font-size:23px;cursor:pointer}
+.favorite.active{color:#ff6584}
+.empty{text-align:center;color:#888;padding:50px 10px;grid-column:1/-1}
+footer{text-align:center;color:#666;border-top:1px solid #222;margin-top:80px;padding:30px;font-size:13px}
+@media(max-width:600px){header{padding:18px 5%}nav a{margin-left:10px;font-size:12px}.hero{padding-top:60px}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">Smart<span>Finds</span></div>
+  <nav>
+    <a href="#produkte">Produkte</a>
+    <a href="#favoriten">Favoriten</a>
+  </nav>
+</header>
+
+<section class="hero">
+  <h1>Finde deine nächsten <span>Favoriten.</span></h1>
+  <p>Entdecke interessante Produkte und besondere Fundstücke.</p>
+  <div class="search">
+    <input id="search" type="search" placeholder="Wonach suchst du?">
+  </div>
+</section>
+
+<main id="produkte">
+  <div class="section-title">
+    <h2>Produkte entdecken</h2>
+  </div>
+
+  <div class="categories" id="categories">
+    <button class="category active" data-category="Alle">Alle</button>
+    <button class="category" data-category="Technik">Technik</button>
+    <button class="category" data-category="Mode">Mode</button>
+    <button class="category" data-category="Lifestyle">Lifestyle</button>
+    <button class="category" data-category="Sonstiges">Sonstiges</button>
+  </div>
+
+  <div class="products" id="products">
+    <div class="empty">Produkte werden geladen ...</div>
+  </div>
+</main>
+
+<footer>
+  © 2026 SmartFinds · Alle Rechte vorbehalten
+</footer>
+
+<script>
+let products = [];
+let category = "Alle";
+let favorites = [];
+
+const container = document.getElementById("products");
+
+async function loadProducts(){
+  try{
+    const response = await fetch("/api/products");
+    if(!response.ok) throw new Error();
+    products = await response.json();
+    render();
+  }catch{
+    container.innerHTML = '<div class="empty">Produkte konnten gerade nicht geladen werden.</div>';
+  }
+}
+
+function render(){
+  const query = document.getElementById("search").value.toLowerCase();
+
+  const filtered = products.filter(product=>{
+    const matchesCategory = category === "Alle" || product.category === category;
+    const matchesSearch = (product.title + " " + product.description).toLowerCase().includes(query);
+    return matchesCategory && matchesSearch;
+  });
+
+  if(!filtered.length){
+    container.innerHTML = '<div class="empty">Noch keine passenden Produkte gefunden.</div>';
+    return;
+  }
+
+  container.innerHTML = filtered.map(product=>`
+    <article class="card">
+      <img src="${escapeHTML(product.image || '')}" alt="${escapeHTML(product.title)}" onerror="this.style.display='none'">
+      <div class="card-content">
+        <h3>${escapeHTML(product.title)}</h3>
+        <p>${escapeHTML(product.description)}</p>
+        <div class="card-bottom">
+          <a href="${safeURL(product.link)}" target="_blank" rel="noopener noreferrer sponsored">Zum Produkt</a>
+          <button class="favorite ${favorites.includes(product.id)?'active':''}" onclick="toggleFavorite('${escapeHTML(product.id)}')">♥</button>
+        </div>
+      </div>
+    </article>
+  `).join("");
+}
+
+function escapeHTML(value){
+  return String(value ?? "").replace(/[&<>"']/g,char=>({
+    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+  })[char]);
+}
+
+function safeURL(value){
+  try{
+    const url = new URL(value);
+    return ["https:","http:"].includes(url.protocol) ? escapeHTML(url.href) : "#";
+  }catch{
+    return "#";
+  }
+}
+
+function toggleFavorite(id){
+  favorites = favorites.includes(id)
+    ? favorites.filter(item=>item!==id)
+    : [...favorites,id];
+  render();
+}
+
+document.getElementById("search").addEventListener("input",render);
+
+document.getElementById("categories").addEventListener("click",event=>{
+  if(!event.target.matches("button")) return;
+  category = event.target.dataset.category;
+  document.querySelectorAll(".category").forEach(button=>{
+    button.classList.toggle("active",button===event.target);
+  });
+  render();
+});
+
+loadProducts();
+</script>
+</body>
+</html>
