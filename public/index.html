@@ -3,163 +3,187 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>SmartFinds – Entdecke deine Favoriten</title>
+<meta name="description" content="SmartFinds – Entdecke interessante Produkte aus Technik, Mode und Lifestyle.">
+<title>SmartFinds – Find what you love.</title>
 <style>
-*{box-sizing:border-box;margin:0;padding:0}
-body{background:#090b10;color:#f5f5f5;font-family:Arial,sans-serif}
-header{padding:22px 7%;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #222}
-.logo{font-size:25px;font-weight:800;letter-spacing:-1px}
-.logo span{color:#8b7cff}
-nav a{color:#aaa;text-decoration:none;margin-left:22px;font-size:14px}
+*{box-sizing:border-box}
+body{margin:0;background:#09090b;color:#f5f5f5;font-family:Arial,sans-serif}
+header{height:75px;border-bottom:1px solid #25252a;display:flex;align-items:center;justify-content:space-between;padding:0 7%;position:sticky;top:0;background:#09090bf2;z-index:10}
+.logo{font-size:25px;font-weight:900;letter-spacing:-1px}
+.logo span{color:#aaa}
+nav a{color:#aaa;text-decoration:none;margin-left:25px;font-size:14px}
 nav a:hover{color:white}
-.hero{text-align:center;padding:85px 20px 55px}
-.hero h1{font-size:clamp(36px,7vw,65px);letter-spacing:-2px;margin-bottom:18px}
-.hero h1 span{color:#8b7cff}
-.hero p{color:#999;font-size:16px;line-height:1.6}
-.search{max-width:570px;margin:30px auto 0}
-.search input{width:100%;padding:17px 20px;border-radius:12px;border:1px solid #30313d;background:#151720;color:white;font-size:15px;outline:none}
-.search input:focus{border-color:#8b7cff}
-main{max-width:1250px;margin:auto;padding:20px}
-.section-title{display:flex;justify-content:space-between;align-items:center;margin:35px 0 22px}
-.section-title h2{font-size:23px}
-.categories{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:25px}
-.category{background:#171923;color:#bbb;border:1px solid #30313d;padding:10px 17px;border-radius:30px;cursor:pointer}
-.category.active,.category:hover{background:#8b7cff;color:white;border-color:#8b7cff}
-.products{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:20px}
-.card{background:#141720;border:1px solid #252936;border-radius:16px;overflow:hidden;transition:.2s}
-.card:hover{transform:translateY(-4px);border-color:#7770d9}
-.card img{width:100%;height:210px;object-fit:cover;background:#20232d}
-.card-content{padding:18px}
-.card h3{font-size:17px;margin-bottom:9px}
-.card p{color:#999;font-size:13px;line-height:1.5;min-height:40px}
-.card-bottom{display:flex;justify-content:space-between;align-items:center;margin-top:18px}
-.card a{background:#8175f5;color:white;text-decoration:none;padding:11px 15px;border-radius:9px;font-size:13px;font-weight:bold}
-.card a:hover{background:#6d60dc}
-.favorite{background:none;border:0;color:#aaa;font-size:23px;cursor:pointer}
-.favorite.active{color:#ff6584}
-.empty{text-align:center;color:#888;padding:50px 10px;grid-column:1/-1}
-footer{text-align:center;color:#666;border-top:1px solid #222;margin-top:80px;padding:30px;font-size:13px}
-@media(max-width:600px){header{padding:18px 5%}nav a{margin-left:10px;font-size:12px}.hero{padding-top:60px}}
+.hero{padding:85px 7% 65px;background:radial-gradient(ellipse at 75% 20%,#25252c 0%,#09090b 55%)}
+.hero small{color:#aaa;letter-spacing:3px;text-transform:uppercase}
+.hero h1{font-size:clamp(42px,7vw,76px);max-width:750px;line-height:1.04;letter-spacing:-3px;margin:20px 0}
+.hero p{color:#aaa;max-width:500px;line-height:1.7}
+.hero a{display:inline-block;margin-top:18px;background:white;color:#111;padding:14px 22px;border-radius:7px;text-decoration:none;font-weight:bold}
+main{padding:35px 7% 80px}
+.topline{display:flex;justify-content:space-between;align-items:center;gap:15px;flex-wrap:wrap}
+h2{font-size:25px}
+.search{width:min(330px,100%);padding:13px 15px;border-radius:8px;border:1px solid #333;background:#17171b;color:white;font-size:15px}
+.categories{display:flex;gap:10px;flex-wrap:wrap;margin:20px 0 30px}
+.categories button{border:1px solid #333;background:#17171b;color:#aaa;padding:10px 17px;border-radius:30px;cursor:pointer}
+.categories button.active,.categories button:hover{background:white;color:#111;border-color:white}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:20px}
+.product{background:#151519;border:1px solid #29292e;border-radius:13px;overflow:hidden;transition:.2s}
+.product:hover{transform:translateY(-4px);border-color:#555}
+.product img{width:100%;height:220px;object-fit:cover;background:#222}
+.noimage{height:220px;display:flex;align-items:center;justify-content:center;background:#202025;color:#777;font-size:13px}
+.info{padding:17px}
+.tag{font-size:11px;color:#aaa;text-transform:uppercase;letter-spacing:1px}
+.info h3{margin:10px 0;font-size:19px}
+.info p{font-size:14px;color:#aaa;line-height:1.6;min-height:44px}
+.info a{display:block;text-align:center;background:#fff;color:#111;padding:12px;border-radius:7px;text-decoration:none;font-size:14px;font-weight:bold;margin-top:17px}
+.empty{color:#888;text-align:center;padding:55px 10px;grid-column:1/-1}
+footer{border-top:1px solid #25252a;padding:30px 7%;color:#777;font-size:13px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:15px}
+footer a{color:#aaa;text-decoration:none}
+@media(max-width:600px){header{padding:0 5%}nav a{margin-left:12px;font-size:12px}.hero{padding:65px 5% 50px}main{padding:25px 5% 60px}.hero h1{letter-spacing:-2px}}
 </style>
 </head>
 <body>
 
 <header>
-  <div class="logo">Smart<span>Finds</span></div>
-  <nav>
-    <a href="#produkte">Produkte</a>
-    <a href="#favoriten">Favoriten</a>
-  </nav>
+<div class="logo">SMART<span>FINDS.</span></div>
+<nav>
+<a href="/">Home</a>
+<a href="#produkte">Produkte</a>
+<a href="/admin">Admin</a>
+</nav>
 </header>
 
 <section class="hero">
-  <h1>Finde deine nächsten <span>Favoriten.</span></h1>
-  <p>Entdecke interessante Produkte und besondere Fundstücke.</p>
-  <div class="search">
-    <input id="search" type="search" placeholder="Wonach suchst du?">
-  </div>
+<small>DISCOVER SOMETHING NEW</small>
+<h1>Find what you love.</h1>
+<p>Entdecke ausgewählte Produkte, spannende Empfehlungen und neue Dinge, die deinen Alltag besser machen.</p>
+<a href="#produkte">Produkte entdecken</a>
 </section>
 
 <main id="produkte">
-  <div class="section-title">
-    <h2>Produkte entdecken</h2>
-  </div>
+<div class="topline">
+<h2>Unsere Empfehlungen</h2>
+<input class="search" id="search" type="search" placeholder="Produkte suchen ...">
+</div>
 
-  <div class="categories" id="categories">
-    <button class="category active" data-category="Alle">Alle</button>
-    <button class="category" data-category="Technik">Technik</button>
-    <button class="category" data-category="Mode">Mode</button>
-    <button class="category" data-category="Lifestyle">Lifestyle</button>
-    <button class="category" data-category="Sonstiges">Sonstiges</button>
-  </div>
+<div class="categories" id="categories">
+<button class="active" data-category="Alle">Alle</button>
+<button data-category="Technik">Technik</button>
+<button data-category="Mode">Mode</button>
+<button data-category="Lifestyle">Lifestyle</button>
+<button data-category="Sonstiges">Sonstiges</button>
+</div>
 
-  <div class="products" id="products">
-    <div class="empty">Produkte werden geladen ...</div>
-  </div>
+<div class="grid" id="products">
+<div class="empty">Produkte werden geladen ...</div>
+</div>
 </main>
 
 <footer>
-  © 2026 SmartFinds · Alle Rechte vorbehalten
+<span>© 2026 SmartFinds. Alle Rechte vorbehalten.</span>
+<a href="/admin">Admin-Bereich</a>
 </footer>
 
 <script>
-let products = [];
-let category = "Alle";
-let favorites = [];
+let allProducts = [];
+let selectedCategory = "Alle";
 
 const container = document.getElementById("products");
+const search = document.getElementById("search");
 
-async function loadProducts(){
-  try{
+function renderProducts() {
+  const term = search.value.toLowerCase().trim();
+
+  const filtered = allProducts.filter(product => {
+    const matchesCategory =
+      selectedCategory === "Alle" || product.category === selectedCategory;
+
+    const matchesSearch =
+      (product.title + " " + product.description).toLowerCase().includes(term);
+
+    return matchesCategory && matchesSearch;
+  });
+
+  container.innerHTML = "";
+
+  if (!filtered.length) {
+    const empty = document.createElement("div");
+    empty.className = "empty";
+    empty.textContent = allProducts.length
+      ? "Keine passenden Produkte gefunden."
+      : "Noch keine Produkte vorhanden. Schau später wieder vorbei!";
+    container.appendChild(empty);
+    return;
+  }
+
+  filtered.forEach(product => {
+    const card = document.createElement("article");
+    card.className = "product";
+
+    if (product.image) {
+      const img = document.createElement("img");
+      img.src = product.image;
+      img.alt = product.title;
+      img.loading = "lazy";
+      img.onerror = () => {
+        const placeholder = document.createElement("div");
+        placeholder.className = "noimage";
+        placeholder.textContent = "Kein Bild verfügbar";
+        img.replaceWith(placeholder);
+      };
+      card.appendChild(img);
+    } else {
+      const placeholder = document.createElement("div");
+      placeholder.className = "noimage";
+      placeholder.textContent = "SMARTFINDS";
+      card.appendChild(placeholder);
+    }
+
+    const info = document.createElement("div");
+    info.className = "info";
+
+    const tag = document.createElement("div");
+    tag.className = "tag";
+    tag.textContent = product.category || "Sonstiges";
+
+    const title = document.createElement("h3");
+    title.textContent = product.title;
+
+    const description = document.createElement("p");
+    description.textContent = product.description;
+
+    const link = document.createElement("a");
+    link.href = product.link;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    link.textContent = "Produkt ansehen ↗";
+
+    info.append(tag, title, description, link);
+    card.appendChild(info);
+    container.appendChild(card);
+  });
+}
+
+async function loadProducts() {
+  try {
     const response = await fetch("/api/products");
-    if(!response.ok) throw new Error();
-    products = await response.json();
-    render();
-  }catch{
+    if (!response.ok) throw new Error("Produkte konnten nicht geladen werden.");
+
+    allProducts = await response.json();
+    renderProducts();
+  } catch {
     container.innerHTML = '<div class="empty">Produkte konnten gerade nicht geladen werden.</div>';
   }
 }
 
-function render(){
-  const query = document.getElementById("search").value.toLowerCase();
+search.addEventListener("input", renderProducts);
 
-  const filtered = products.filter(product=>{
-    const matchesCategory = category === "Alle" || product.category === category;
-    const matchesSearch = (product.title + " " + product.description).toLowerCase().includes(query);
-    return matchesCategory && matchesSearch;
+document.querySelectorAll(".categories button").forEach(button => {
+  button.addEventListener("click", () => {
+    document.querySelectorAll(".categories button").forEach(b => b.classList.remove("active"));
+    button.classList.add("active");
+    selectedCategory = button.dataset.category;
+    renderProducts();
   });
-
-  if(!filtered.length){
-    container.innerHTML = '<div class="empty">Noch keine passenden Produkte gefunden.</div>';
-    return;
-  }
-
-  container.innerHTML = filtered.map(product=>`
-    <article class="card">
-      <img src="${escapeHTML(product.image || '')}" alt="${escapeHTML(product.title)}" onerror="this.style.display='none'">
-      <div class="card-content">
-        <h3>${escapeHTML(product.title)}</h3>
-        <p>${escapeHTML(product.description)}</p>
-        <div class="card-bottom">
-          <a href="${safeURL(product.link)}" target="_blank" rel="noopener noreferrer sponsored">Zum Produkt</a>
-          <button class="favorite ${favorites.includes(product.id)?'active':''}" onclick="toggleFavorite('${escapeHTML(product.id)}')">♥</button>
-        </div>
-      </div>
-    </article>
-  `).join("");
-}
-
-function escapeHTML(value){
-  return String(value ?? "").replace(/[&<>"']/g,char=>({
-    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
-  })[char]);
-}
-
-function safeURL(value){
-  try{
-    const url = new URL(value);
-    return ["https:","http:"].includes(url.protocol) ? escapeHTML(url.href) : "#";
-  }catch{
-    return "#";
-  }
-}
-
-function toggleFavorite(id){
-  favorites = favorites.includes(id)
-    ? favorites.filter(item=>item!==id)
-    : [...favorites,id];
-  render();
-}
-
-document.getElementById("search").addEventListener("input",render);
-
-document.getElementById("categories").addEventListener("click",event=>{
-  if(!event.target.matches("button")) return;
-  category = event.target.dataset.category;
-  document.querySelectorAll(".category").forEach(button=>{
-    button.classList.toggle("active",button===event.target);
-  });
-  render();
 });
 
 loadProducts();
